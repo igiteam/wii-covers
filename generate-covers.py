@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """
-Wii Games Grid Generator
-Creates an Xemu-style grid website from your Wii games JSON
-Shows title as text overlay when image fails to load
+Wii Games Grid Generator - OPTIMIZED
+Uses paged/virtual scrolling so search only renders matching games
 """
 
 import json
 import os
+import re
 
 # Configuration
 JSON_FILE = "wiigames.json"
 OUTPUT_HTML = "index.html"
 PLACEHOLDER_IMAGE = "https://raw.githubusercontent.com/igiteam/wii-covers/main/covers/wii-cover-default.png"
 RAW_BASE_URL = "https://raw.githubusercontent.com/igiteam/wii-covers/main/covers"
+ITEMS_PER_PAGE = 100
 
 
 def load_games_data():
@@ -25,7 +26,6 @@ def load_games_data():
     with open(JSON_FILE, "r", encoding="utf-8") as f:
         games = json.load(f)
 
-    # Remove duplicates by TITLE (keep first occurrence)
     seen_titles = set()
     unique_games = []
     for game in games:
@@ -41,12 +41,55 @@ def load_games_data():
     return unique_games
 
 
+def slugify_title(title: str) -> str:
+    slug = title.lower()
+    slug = re.sub(r"[^a-z0-9\s-]", "", slug)
+    slug = re.sub(r"\s+", "-", slug)
+    slug = re.sub(r"-+", "-", slug)
+    return slug.strip("-")
+
+
 def generate_html(games):
-    """Generate the grid website HTML"""
+    """Generate the grid website HTML with paged rendering & live search"""
 
     games.sort(key=lambda x: str(x.get("title", "")).lower())
 
     total_games = len(games)
+    with_covers = sum(
+        1
+        for g in games
+        if (g.get("cover_url") and g.get("cover_url") != PLACEHOLDER_IMAGE)
+        or (g.get("3d_cover_url") and g.get("3d_cover_url") != PLACEHOLDER_IMAGE)
+    )
+
+    prepared_games = []
+    for game in games:
+        title = str(game.get("title", "")).strip()
+        if not title:
+            continue
+
+        raw_cover = str(game.get("cover_url") or "").strip()
+        raw_3d = str(game.get("3d_cover_url") or "").strip()
+
+        if raw_cover and raw_cover != PLACEHOLDER_IMAGE:
+            chosen_cover = raw_cover
+            has_real_cover = True
+        elif raw_3d and raw_3d != PLACEHOLDER_IMAGE:
+            chosen_cover = raw_3d
+            has_real_cover = True
+        else:
+            chosen_cover = PLACEHOLDER_IMAGE
+            has_real_cover = False
+
+        slug = slugify_title(title)
+        prepared_games.append({
+            "title": title,
+            "cover_url": chosen_cover,
+            "has_real_cover": has_real_cover,
+            "search_url": f"https://meyt.macosxjs.com/search/{slug}%20wii",
+        })
+
+    games_json = json.dumps(prepared_games, ensure_ascii=False)
     safe_placeholder = PLACEHOLDER_IMAGE.replace('"', "&quot;")
 
     html = f"""<!DOCTYPE html>
@@ -55,18 +98,9 @@ def generate_html(games):
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Wii Games Collection</title>
+  <title>Wii Games Collection - {total_games} Games</title>
 
   <link rel="icon" href="https://raw.githubusercontent.com/igiteam/wii-covers/refs/heads/main/dolphin-wii_-icon.png" type="image/png">
-  <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/igiteam/wii-covers/refs/heads/main/dolphin-wii_-icon.png" sizes="180x180">
-  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/igiteam/wii-covers/refs/heads/main/dolphin-wii_-icon.png" sizes="192x192">
-  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/igiteam/wii-covers/refs/heads/main/dolphin-wii_-icon.png" sizes="512x512">
-  <meta itemprop="name" content="Wii Games Collection">
-  <meta property="og:title" content="Wii Games Collection">
-  <meta property="og:url" content="">
-  <meta property="og:type" content="website">
-  <meta name="twitter:title" content="Wii Games Collection">
-  <meta name="twitter:card" content="summary_large_image">
   <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/igiteam/wii-covers/refs/heads/main/dolphin-wii_-icon.png" sizes="180x180">
 
   <style>
@@ -88,23 +122,35 @@ def generate_html(games):
       z-index: 1000;
     }}
 
-    .title-card-link {{
-      display: block;
-      text-decoration: none;
-      color: inherit;
-      min-width: 0;
-    }}
-
     .title-card {{
       background: #2a2a2a;
       border-radius: 8px;
       overflow: hidden;
       transition: transform 0.2s;
+      opacity: 0;
+      animation: fadeIn 0.3s ease forwards;
+    }}
+
+    @keyframes fadeIn {{
+      from {{
+        opacity: 0;
+        transform: translateY(10px);
+      }}
+      to {{
+        opacity: 1;
+        transform: translateY(0);
+      }}
     }}
 
     .title-card:hover {{
       transform: scale(1.05);
       z-index: 10;
+    }}
+
+    .title-card-link {{
+      display: block;
+      text-decoration: none;
+      color: inherit;
     }}
 
     .title-card-container {{
@@ -127,7 +173,6 @@ def generate_html(games):
       transition: opacity 0.3s;
     }}
 
-    /* Style for when image fails to load */
     .title-card-image-container img.error {{
       opacity: 0;
     }}
@@ -182,20 +227,13 @@ def generate_html(games):
       font-size: 80%;
     }}
 
-    a {{
-      text-decoration: none;
-      color: inherit;
-    }}
-
-    /* Search container */
     #saved-search-container {{
       position: sticky;
       top: 0;
       z-index: 10000;
       background-color: #1a1a1a;
-      margin-left: auto;
-      margin-right: auto;
-      margin: 8px 0px;
+      padding: 10px 0;
+      margin-bottom: 10px;
     }}
 
     #saved-search-input {{
@@ -230,17 +268,51 @@ def generate_html(games):
       font-size: 14px;
       text-align: center;
       margin-top: 5px;
+      margin-bottom: 0px;
+      padding-bottom: 0px;
     }}
 
-    .hidden-game,
-    .title-card-link.hidden-game,
-    .title-card-link.hidden-game .title-card {{
-      display: none !important;
+    .loading-indicator {{
+      text-align: center;
+      padding: 40px;
+      color: #888;
+      grid-column: 1 / -1;
     }}
 
-    .highlight-saved {{
-      border: 3px solid #42991b;
-      box-shadow: 0 0 15px #42991b;
+    .loading-spinner {{
+      display: inline-block;
+      width: 40px;
+      height: 40px;
+      border: 3px solid #333;
+      border-top-color: #42991b;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }}
+
+    @keyframes spin {{
+      to {{ transform: rotate(360deg); }}
+    }}
+
+    #scroll-top {{
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #42991b;
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 50px;
+      height: 50px;
+      font-size: 24px;
+      cursor: pointer;
+      display: none;
+      z-index: 10001;
+      transition: all 0.3s;
+    }}
+
+    #scroll-top:hover {{
+      transform: scale(1.1);
+      background: #357a15;
     }}
   </style>
 </head>
@@ -257,136 +329,131 @@ def generate_html(games):
         <img src="https://raw.githubusercontent.com/igiteam/wii-covers/refs/heads/main/nintendo-magazine.png" class="icon" alt="wii Magazine">
       </a>
     </div>
-    <div id="saved-results-count"></div>
+    <div id="saved-results-count">📊 Loading games... ({total_games} total)</div>
   </div>
 
-  <div class="row" id="results">
-"""
-
-    for game in games:
-        title = str(game.get("title", "")).replace('"', "&quot;")
-        raw_cover = str(game.get("cover_url") or "").strip()
-        raw_3d = str(game.get("3d_cover_url") or "").strip()
-
-        if raw_cover and raw_cover != PLACEHOLDER_IMAGE:
-            cover_url = raw_cover.replace('"', "&quot;")
-            has_real_cover = True
-        elif raw_3d and raw_3d != PLACEHOLDER_IMAGE:
-            cover_url = raw_3d.replace('"', "&quot;")
-            has_real_cover = True
-        else:
-            cover_url = safe_placeholder
-            has_real_cover = False
-
-        # If no real cover, show title overlay immediately
-        title_display = "flex" if not has_real_cover else "none"
-
-        html += f"""
-        <div class="col px-1 mb-4 title-card" data-title-name="{title}" data-title-status="Play">
-          <a target="_blank" rel="noopener noreferrer" href="https://github.com/igiteam/wii-covers">
-            <div class="mx-auto title-card-container">
-              <div class="title-card-image-container" style="position: relative;">
-                <img
-                  src="{cover_url}"
-                  loading="lazy"
-                  title="{title}"
-                  data-fallback-src="{safe_placeholder}"
-                  onerror="
-                    if (!this.dataset.fallbackApplied) {{
-                      this.dataset.fallbackApplied = '1';
-                      this.classList.add('error');
-                      if (this.dataset.fallbackSrc && this.src !== this.dataset.fallbackSrc) {{
-                        this.src = this.dataset.fallbackSrc;
-                      }}
-                      const fb = this.parentNode.querySelector('.fallback-title');
-                      if (fb) fb.style.display = 'flex';
-                    }}
-                  ">
-                <div class="fallback-title" style="display: {title_display}; position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(transparent, rgba(0,0,0,0.9)); color: white; padding: 15px 8px 8px 8px; font-size: 12px; text-align: center; font-weight: 500;">{title}</div>
-              </div>
-              <div class="fill-color-Playable card-body text-center py-1 my-0"><small><strong>Play</strong></small></div>
-            </div>
-          </a>
-        </div>"""
-
-    html += f"""
-  </div>
+  <div id="results"></div>
+  <button id="scroll-top" title="Back to top">↑</button>
 
   <script>
+    const allGames = {games_json};
+    const PLACEHOLDER_IMAGE = "{safe_placeholder}";
+    const ITEMS_PER_PAGE = {ITEMS_PER_PAGE};
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const customTargetUrl = urlParams.get('url');
+    const customBase = customTargetUrl ? customTargetUrl.replace(/\\/$/, '') + '/wii/' : '';
+
+    let currentIndex = 0;
+    let isLoading = false;
+    let searchTerm = '';
+    let filteredGames = [...allGames];
+
     const resultsContainer = document.getElementById('results');
     const searchInput = document.getElementById('saved-search-input');
     const resultsCount = document.getElementById('saved-results-count');
+    const scrollTopBtn = document.getElementById('scroll-top');
 
-    function wrapCardsWithLinks() {{
-      const urlParams = new URLSearchParams(window.location.search);
-      const targetUrl = urlParams.get('url');
-      const baseTarget = targetUrl ? targetUrl.replace(/\\/$/, '') + '/wii/' : '';
-
-      document.querySelectorAll('.title-card').forEach(card => {{
-        if (card.parentElement && card.parentElement.classList.contains('title-card-link')) return;
-
-        const serial = card.getAttribute('data-serial');
-        const title = card.getAttribute('data-title-name');
-        const status = card.getAttribute('data-title-status');
-
-        const existingInnerLink = card.querySelector('a');
-        if (existingInnerLink) {{
-          while (existingInnerLink.firstChild) {{
-            card.insertBefore(existingInnerLink.firstChild, existingInnerLink);
-          }}
-          existingInnerLink.remove();
-        }}
-
-        let url_path = '';
-        if (title) {{
-          url_path = title
-            .toLowerCase()
-            .replace(/[^\\w\\s-]/g, '')
-            .replace(/\\s+/g, '-')
-            .replace(/-+/g, '-')
-            .replace(/^-|-$/g, '');
-        }} else if (serial) {{
-          url_path = serial;
-        }}
-
-        if (url_path) {{
-          const link = document.createElement('a');
-          link.href = baseTarget
-            ? baseTarget + url_path
-            : 'https://meyt.macosxjs.com/search/' + url_path + ' wii';
-
-          link.className = 'title-card-link';
-          link.rel = 'noopener noreferrer';
-          link.target = '_blank';
-
-          if (title) link.setAttribute('data-title-name', title);
-          if (serial) link.setAttribute('data-serial', serial);
-          if (status) link.setAttribute('data-title-status', status);
-
-          card.parentNode.insertBefore(link, card);
-          link.appendChild(card);
-
-          const badge = card.querySelector('.fill-color-Playable, .status-badge');
-          if (badge && status) {{
-            badge.classList.add('status-' + status.toLowerCase());
-          }}
-        }}
-      }});
+    function getGameHref(game) {{
+      if (!customBase) return game.search_url;
+      const slug = game.title
+        .toLowerCase()
+        .replace(/[^\\w\\s-]/g, '')
+        .replace(/\\s+/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '');
+      return slug ? customBase + slug : game.search_url;
     }}
 
-    wrapCardsWithLinks();
+    function createGameCard(game, index) {{
+      const title = game.title.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      const hasRealCover = Boolean(game.has_real_cover && game.cover_url && game.cover_url !== PLACEHOLDER_IMAGE);
+      const coverUrl = hasRealCover ? game.cover_url : PLACEHOLDER_IMAGE;
+      const titleDisplay = hasReal_cover ? 'none' : 'flex';
+      const gameHref = getGameHref(game);
 
-    const cardEntries = Array.from(resultsContainer.querySelectorAll(':scope > .title-card-link')).map(link => {{
-      const card = link.querySelector('.title-card');
-      const titleText = (
-        link.getAttribute('data-title-name') ||
-        card?.getAttribute('data-title-name') ||
-        ''
-      ).toLowerCase();
-      return {{ link, card, titleText }};
-    }});
+      const card = document.createElement('div');
+      card.className = 'title-card';
+      card.setAttribute('data-title-name', title);
+      card.setAttribute('data-title-status', 'Play');
+      card.setAttribute('data-original-index', index);
 
-    let isReordered = false;
+      card.innerHTML = `
+        <a class="title-card-link" target="_blank" rel="noopener noreferrer" href="${{gameHref}}">
+          <div class="title-card-container">
+            <div class="title-card-image-container" style="position: relative;">
+              <img
+                src="${{coverUrl}}"
+                loading="lazy"
+                title="${{title}}"
+                onerror="handleImageError(this)">
+              <div class="fallback-title" style="display: ${{titleDisplay}};">${{title}}</div>
+            </div>
+            <div class="fill-color-Playable card-body text-center py-1 my-0">
+              <small><strong>Play</strong></small>
+            </div>
+          </div>
+        </a>
+      `;
+
+      return card;
+    }}
+
+    window.handleImageError = function(img) {{
+      if (!img.dataset.fallbackApplied) {{
+        img.dataset.fallbackApplied = '1';
+        if (img.src !== PLACEHOLDER_IMAGE) {{
+          img.src = PLACEHOLDER_IMAGE;
+        }}
+      }}
+      const card = img.closest('.title-card');
+      if (card) {{
+        const fallbackDiv = card.querySelector('.fallback-title');
+        if (fallbackDiv) {{
+          fallbackDiv.style.display = 'flex';
+        }}
+      }}
+    }};
+
+    function loadMoreGames() {{
+      if (isLoading) return;
+      if (currentIndex >= filteredGames.length) return;
+
+      isLoading = true;
+
+      const loadingDiv = document.createElement('div');
+      loadingDiv.className = 'loading-indicator';
+      loadingDiv.id = 'loading-indicator';
+      loadingDiv.innerHTML = '<div class="loading-spinner"></div><div>Loading more games...</div>';
+      resultsContainer.appendChild(loadingDiv);
+
+      setTimeout(() => {{
+        const endIndex = Math.min(currentIndex + ITEMS_PER_PAGE, filteredGames.length);
+        const fragment = document.createDocumentFragment();
+
+        for (let i = currentIndex; i < endIndex; i++) {{
+          const card = createGameCard(filteredGames[i], i);
+          fragment.appendChild(card);
+        }}
+
+        const loadingElem = document.getElementById('loading-indicator');
+        if (loadingElem) loadingElem.remove();
+
+        resultsContainer.appendChild(fragment);
+        currentIndex = endIndex;
+        isLoading = false;
+
+        updateResultsCount();
+      }}, 50);
+    }}
+
+    function updateResultsCount() {{
+      if (searchTerm) {{
+        resultsCount.textContent = `🔍 Found ${{filteredGames.length}} game${{filteredGames.length !== 1 ? 's' : ''}} for "${{searchTerm}}" (Showing ${{currentIndex}} of ${{filteredGames.length}})`;
+      }} else {{
+        resultsCount.textContent = ``;
+      }}
+    }}
 
     function syncSearchParamToUrl(rawValue) {{
       try {{
@@ -399,72 +466,30 @@ def generate_html(games):
         }}
         window.history.replaceState(null, '', url.toString());
       }} catch (err) {{
-        // Ignore history restrictions if opened in restricted context
+        // Ignore history restrictions if opened via restricted file/sandboxed context
       }}
     }}
 
-    function restoreOriginalOrder() {{
-      if (!isReordered) return;
-      const frag = document.createDocumentFragment();
-      for (let i = 0; i < cardEntries.length; i++) {{
-        frag.appendChild(cardEntries[i].link);
-      }}
-      resultsContainer.appendChild(frag);
-      isReordered = false;
-    }}
-
-    function applySearchFilter(rawValue, updateUrl = true) {{
-      const searchTerm = String(rawValue || '').toLowerCase().trim();
+    function filterGames(updateUrl = true) {{
+      const rawVal = searchInput.value;
+      const term = rawVal.toLowerCase().trim();
+      searchTerm = term;
 
       if (updateUrl) {{
-        syncSearchParamToUrl(rawValue || '');
+        syncSearchParamToUrl(rawVal);
       }}
 
-      if (!searchTerm) {{
-        for (let i = 0; i < cardEntries.length; i++) {{
-          const entry = cardEntries[i];
-          entry.link.classList.remove('hidden-game');
-          entry.link.style.display = '';
-          if (entry.card) {{
-            entry.card.classList.remove('hidden-game', 'highlight-saved');
-            entry.card.style.display = '';
-          }}
-        }}
-        restoreOriginalOrder();
-        resultsCount.textContent = '';
-        return;
+      if (!term) {{
+        filteredGames = [...allGames];
+      }} else {{
+        filteredGames = allGames.filter(game =>
+          game.title.toLowerCase().includes(term)
+        );
       }}
 
-      let matchCount = 0;
-      const matchFrag = document.createDocumentFragment();
-
-      for (let i = 0; i < cardEntries.length; i++) {{
-        const entry = cardEntries[i];
-        const isMatch = entry.titleText.includes(searchTerm);
-        if (isMatch) {{
-          matchCount++;
-          entry.link.classList.remove('hidden-game');
-          entry.link.style.display = 'block';
-          if (entry.card) {{
-            entry.card.classList.remove('hidden-game');
-            entry.card.classList.add('highlight-saved');
-            entry.card.style.display = 'block';
-          }}
-          matchFrag.appendChild(entry.link);
-        }} else {{
-          entry.link.classList.add('hidden-game');
-          entry.link.style.display = 'none';
-          if (entry.card) {{
-            entry.card.classList.remove('highlight-saved');
-            entry.card.classList.add('hidden-game');
-            entry.card.style.display = 'none';
-          }}
-        }}
-      }}
-
-      resultsContainer.prepend(matchFrag);
-      isReordered = true;
-      resultsCount.textContent = `Found ${{matchCount}} game${{matchCount !== 1 ? 's' : ''}}`;
+      currentIndex = 0;
+      resultsContainer.innerHTML = '';
+      loadMoreGames();
     }}
 
     function applySearchFromUrl() {{
@@ -472,15 +497,40 @@ def generate_html(games):
       const initialSearch = params.get('search');
       if (initialSearch && initialSearch.trim() !== '') {{
         searchInput.value = initialSearch;
-        applySearchFilter(initialSearch, false);
+        filterGames(false);
+        return true;
+      }}
+      return false;
+    }}
+
+    function handleScroll() {{
+      if (window.pageYOffset > 300) {{
+        scrollTopBtn.style.display = 'block';
+      }} else {{
+        scrollTopBtn.style.display = 'none';
+      }}
+
+      const scrollPosition = window.innerHeight + window.scrollY;
+      const threshold = document.body.offsetHeight - 500;
+
+      if (scrollPosition >= threshold && !isLoading && currentIndex < filteredGames.length) {{
+        loadMoreGames();
       }}
     }}
 
-    applySearchFromUrl();
+    function scrollToTop() {{
+      window.scrollTo({{
+        top: 0,
+        behavior: 'smooth'
+      }});
+    }}
 
-    searchInput.addEventListener('input', function (e) {{
-      applySearchFilter(e.target.value, true);
+    searchInput.addEventListener('input', () => {{
+      filterGames(true);
     }});
+
+    window.addEventListener('scroll', handleScroll);
+    scrollTopBtn.addEventListener('click', scrollToTop);
 
     document.addEventListener('keydown', function(e) {{
       if (e.key === '/' && document.activeElement !== searchInput) {{
@@ -489,10 +539,16 @@ def generate_html(games):
       }}
       if (e.key === 'Escape' && document.activeElement === searchInput) {{
         searchInput.value = '';
-        applySearchFilter('', true);
+        filterGames(true);
         searchInput.blur();
       }}
     }});
+
+    if (!applySearchFromUrl()) {{
+      loadMoreGames();
+    }}
+
+    console.log(`🎮 Loaded {total_games} games, ${{with_covers}} with covers`);
   </script>
 </body>
 
@@ -503,23 +559,24 @@ def generate_html(games):
 
 
 def main():
-    print("🎮 Wii Games Grid Generator (Xemu Style)")
-    print("=" * 50)
+    print("🎮 Wii Games Grid Generator - OPTIMIZED")
+    print("=" * 60)
 
     games = load_games_data()
     if not games:
         return
 
-    print("🔄 Generating grid website...")
+    print("🔄 Generating grid website with virtual scrolling...")
     html_content = generate_html(games)
 
     with open(OUTPUT_HTML, "w", encoding="utf-8") as f:
         f.write(html_content)
 
-    print(f"✅ Website generated: {OUTPUT_HTML}")
+    file_size = os.path.getsize(OUTPUT_HTML) / (1024 * 1024)
+    print(f"✅ Website generated: {OUTPUT_HTML} ({file_size:.2f} MB)")
     print(f"\n📊 Statistics:")
     print(f"   - Total games: {len(games)}")
-    print(f"   - With 2D covers: {sum(1 for g in games if g.get('cover_url') != PLACEHOLDER_IMAGE)}")
+    print(f"   - With covers: {sum(1 for g in games if (g.get('cover_url') and g.get('cover_url') != PLACEHOLDER_IMAGE) or (g.get('3d_cover_url') and g.get('3d_cover_url') != PLACEHOLDER_IMAGE))}")
 
 
 if __name__ == "__main__":
