@@ -369,7 +369,7 @@ def generate_html(games):
       const title = game.title.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
       const hasRealCover = Boolean(game.has_real_cover && game.cover_url && game.cover_url !== PLACEHOLDER_IMAGE);
       const coverUrl = hasRealCover ? game.cover_url : PLACEHOLDER_IMAGE;
-      const titleDisplay = hasReal_cover ? 'none' : 'flex';
+      const titleDisplay = hasRealCover ? 'none' : 'flex';
       const gameHref = getGameHref(game);
 
       const card = document.createElement('div');
@@ -548,7 +548,7 @@ def generate_html(games):
       loadMoreGames();
     }}
 
-    console.log(`🎮 Loaded {total_games} games, ${{with_covers}} with covers`);
+    console.log(`🎮 Loaded {total_games} games, {with_covers} with covers`);
   </script>
 </body>
 
