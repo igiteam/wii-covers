@@ -327,177 +327,174 @@ def generate_html(games):
     html += f"""
   </div>
 
-    <script>
-      const resultsContainer = document.getElementById('results');
-      const searchInput = document.getElementById('saved-search-input');
-      const resultsCount = document.getElementById('saved-results-count');
+  <script>
+    const resultsContainer = document.getElementById('results');
+    const searchInput = document.getElementById('saved-search-input');
+    const resultsCount = document.getElementById('saved-results-count');
 
-      // Convert title cards to links - Wii style!
-      function wrapCardsWithLinks() {{
-        document.querySelectorAll('.title-card').forEach(card => {{
-          if (card.parentElement?.classList.contains('title-card-link')) return;
+    // Convert title cards to links - Wii style!
+    function wrapCardsWithLinks() {{
+      document.querySelectorAll('.title-card').forEach(card => {{
+        if (card.parentElement?.classList.contains('title-card-link')) return;
 
-          const serial = card.getAttribute('data-serial');
-          const title = card.getAttribute('data-title-name');
-          const status = card.getAttribute('data-title-status');
+        const serial = card.getAttribute('data-serial');
+        const title = card.getAttribute('data-title-name');
+        const status = card.getAttribute('data-title-status');
 
-          // Remove any existing inner link
-          const existingInnerLink = card.querySelector('a');
-          if (existingInnerLink) {{
-            while (existingInnerLink.firstChild) {{
-              card.insertBefore(existingInnerLink.firstChild, existingInnerLink);
-            }}
-            existingInnerLink.remove();
+        const existingInnerLink = card.querySelector('a');
+        if (existingInnerLink) {{
+          while (existingInnerLink.firstChild) {{
+            card.insertBefore(existingInnerLink.firstChild, existingInnerLink);
           }}
+          existingInnerLink.remove();
+        }}
 
-          let url_path = '';
-          if (title) {{
-            url_path = title
-              .toLowerCase()
-              .replace(/[^\\w\\s-]/g, '')
-              .replace(/\\s+/g, '-')
-              .replace(/-+/g, '-')
-              .replace(/^-|-$/g, '');
-          }} else if (serial) {{
-            url_path = serial;
-          }}
+        let url_path = '';
+        if (title) {{
+          url_path = title
+            .toLowerCase()
+            .replace(/[^\\w\\s-]/g, '')
+            .replace(/\\s+/g, '-')
+            .replace(/-+/g, '-')
+            .replace(/^-|-$/g, '');
+        }} else if (serial) {{
+          url_path = serial;
+        }}
 
-          if (url_path) {{
-            const urlParams = new URLSearchParams(window.location.search);
-            const targetUrl = urlParams.get('url');
-            const link = document.createElement('a');
+        if (url_path) {{
+          const urlParams = new URLSearchParams(window.location.search);
+          const targetUrl = urlParams.get('url');
+          const link = document.createElement('a');
 
-            if (targetUrl) {{
-              link.href = targetUrl.replace(/\\/$/, '') + '/wii/' + url_path;
-            }} else {{
-              link.href = 'https://meyt.macosxjs.com/search/' + url_path + ' wii';
-            }}
-
-            link.className = 'title-card-link';
-            link.rel = 'noopener noreferrer';
-            link.target = '_blank';
-            link.style.display = 'block';
-            link.style.textDecoration = 'none';
-            link.style.color = 'inherit';
-
-            // Copy data attributes to link for search
-            if (title) link.setAttribute('data-title-name', title);
-            if (serial) link.setAttribute('data-serial', serial);
-            if (status) link.setAttribute('data-title-status', status);
-
-            // Wrap the card with the new link
-            card.parentNode.insertBefore(link, card);
-            link.appendChild(card);
-
-            const badge = card.querySelector('.fill-color-Playable, .status-badge');
-            if (badge && status) {{
-              badge.classList.add('status-' + status.toLowerCase());
-            }}
-          }}
-        }});
-      }}
-
-      wrapCardsWithLinks();
-
-      // Save original alphabetical order of wrapped card links
-      const originalLinks = Array.from(
-        resultsContainer.querySelectorAll(':scope > .title-card-link')
-      );
-
-      // Keep ?search= synced with the input bar in real time
-      function syncSearchParamToUrl(rawValue) {{
-        try {{
-          const url = new URL(window.location.href);
-          const trimmed = rawValue.trim();
-          if (trimmed) {{
-            url.searchParams.set('search', trimmed);
+          if (targetUrl) {{
+            link.href = targetUrl.replace(/\\/$/, '') + '/wii/' + url_path;
           }} else {{
-            url.searchParams.delete('search');
+            link.href = 'https://meyt.macosxjs.com/search/' + url_path + ' wii';
           }}
-          window.history.replaceState(null, '', url.toString());
-        }} catch (err) {{
-          // Ignore history restrictions if opened in restricted context
-        }}
-      }}
 
-      // Apply search filter, move matches to top, and optionally update URL query string
-      function applySearchFilter(rawValue, updateUrl = true) {{
-        const searchTerm = rawValue.toLowerCase().trim();
+          link.className = 'title-card-link';
+          link.rel = 'noopener noreferrer';
+          link.target = '_blank';
+          link.style.display = 'block';
+          link.style.textDecoration = 'none';
+          link.style.color = 'inherit';
 
-        if (updateUrl) {{
-          syncSearchParamToUrl(rawValue);
-        }}
+          if (title) link.setAttribute('data-title-name', title);
+          if (serial) link.setAttribute('data-serial', serial);
+          if (status) link.setAttribute('data-title-status', status);
 
-        const matchingLinks = [];
-        const remainingLinks = [];
+          card.parentNode.insertBefore(link, card);
+          link.appendChild(card);
 
-        originalLinks.forEach(link => {{
-          const card = link.querySelector('.title-card');
-          const title = (
-            link.getAttribute('data-title-name') ||
-            card?.getAttribute('data-title-name') ||
-            ''
-          ).toLowerCase();
-
-          if (searchTerm && title.includes(searchTerm)) {{
-            matchingLinks.push(link);
-          }} else {{
-            remainingLinks.push(link);
+          const badge = card.querySelector('.fill-color-Playable, .status-badge');
+          if (badge && status) {{
+            badge.classList.add('status-' + status.toLowerCase());
           }}
-        }});
-
-        const orderedLinks = searchTerm
-          ? [...matchingLinks, ...remainingLinks]
-          : originalLinks;
-
-        orderedLinks.forEach(link => {{
-          const isMatch = matchingLinks.includes(link);
-          link.classList.toggle('hidden-game', !!searchTerm && !isMatch);
-          resultsContainer.appendChild(link);
-        }});
-
-        resultsCount.textContent =
-          searchTerm ? `Found ${{matchingLinks.length}} game${{matchingLinks.length !== 1 ? 's' : ''}}` : '';
-      }}
-
-      function applySearchFromUrl() {{
-        const params = new URLSearchParams(window.location.search);
-        const initialSearch = params.get('search');
-        if (initialSearch && initialSearch.trim() !== '') {{
-          searchInput.value = initialSearch;
-          applySearchFilter(initialSearch, false);
         }}
+      }});
+    }}
+
+    wrapCardsWithLinks();
+
+    // Save original alphabetical order of wrapped card links
+    const originalLinks = Array.from(
+      resultsContainer.querySelectorAll(':scope > .title-card-link')
+    );
+
+    // Keep ?search= synced with the input bar in real time
+    function syncSearchParamToUrl(rawValue) {{
+      try {{
+        const url = new URL(window.location.href);
+        const trimmed = rawValue.trim();
+        if (trimmed) {{
+          url.searchParams.set('search', trimmed);
+        }} else {{
+          url.searchParams.delete('search');
+        }}
+        window.history.replaceState(null, '', url.toString());
+      }} catch (err) {{
+        // Ignore history restrictions if opened in restricted context
+      }}
+    }}
+
+    // Apply search filter, move matches to top, and optionally update URL query string
+    function applySearchFilter(rawValue, updateUrl = true) {{
+      const searchTerm = rawValue.toLowerCase().trim();
+
+      if (updateUrl) {{
+        syncSearchParamToUrl(rawValue);
       }}
 
-      applySearchFromUrl();
-      if (document.readyState === 'loading') {{
-        document.addEventListener('DOMContentLoaded', function() {{
-          wrapCardsWithLinks();
-          applySearchFromUrl();
-        }});
+      const matchingLinks = [];
+      const remainingLinks = [];
+
+      originalLinks.forEach(link => {{
+        const card = link.querySelector('.title-card');
+        const title = (
+          link.getAttribute('data-title-name') ||
+          card?.getAttribute('data-title-name') ||
+          ''
+        ).toLowerCase();
+
+        if (searchTerm && title.includes(searchTerm)) {{
+          matchingLinks.push(link);
+        }} else {{
+          remainingLinks.push(link);
+        }}
+      }});
+
+      const orderedLinks = searchTerm
+        ? [...matchingLinks, ...remainingLinks]
+        : originalLinks;
+
+      orderedLinks.forEach(link => {{
+        const isMatch = matchingLinks.includes(link);
+        link.classList.toggle('hidden-game', !!searchTerm && !isMatch);
+        resultsContainer.appendChild(link);
+      }});
+
+      resultsCount.textContent =
+        searchTerm ? `Found ${{matchingLinks.length}} game${{matchingLinks.length !== 1 ? 's' : ''}}` : '';
+    }}
+
+    function applySearchFromUrl() {{
+      const params = new URLSearchParams(window.location.search);
+      const initialSearch = params.get('search');
+      if (initialSearch && initialSearch.trim() !== '') {{
+        searchInput.value = initialSearch;
+        applySearchFilter(initialSearch, false);
       }}
-      setTimeout(function() {{
+    }}
+
+    applySearchFromUrl();
+    if (document.readyState === 'loading') {{
+      document.addEventListener('DOMContentLoaded', function() {{
         wrapCardsWithLinks();
         applySearchFromUrl();
-      }}, 500);
-
-      // Real-time search + URL sync
-      searchInput.addEventListener('input', function (e) {{
-        applySearchFilter(e.target.value, true);
       }});
+    }}
+    setTimeout(function() {{
+      wrapCardsWithLinks();
+      applySearchFromUrl();
+    }}, 500);
 
-      // Keyboard shortcuts: '/' focuses search, 'Escape' clears search and URL param
-      document.addEventListener('keydown', function(e) {{
-        if (e.key === '/' && document.activeElement !== searchInput) {{
-          e.preventDefault();
-          searchInput.focus();
-        }}
-        if (e.key === 'Escape' && document.activeElement === searchInput) {{
-          searchInput.value = '';
-          applySearchFilter('', true);
-          searchInput.blur();
-        }}
-      }});
+    // Real-time search + URL sync
+    searchInput.addEventListener('input', function (e) {{
+      applySearchFilter(e.target.value, true);
+    }});
+
+    // Keyboard shortcuts: '/' focuses search, 'Escape' clears search and URL param
+    document.addEventListener('keydown', function(e) {{
+      if (e.key === '/' && document.activeElement !== searchInput) {{
+        e.preventDefault();
+        searchInput.focus();
+      }}
+      if (e.key === 'Escape' && document.activeElement === searchInput) {{
+        searchInput.value = '';
+        applySearchFilter('', true);
+        searchInput.blur();
+      }}
+    }});
   </script>
 </body>
 
