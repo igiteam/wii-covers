@@ -25,13 +25,6 @@ def load_games_data():
     with open(JSON_FILE, "r", encoding="utf-8") as f:
         games = json.load(f)
 
-    # Debug: Check for Call of Duty
-    cod_games = [g for g in games if "call of duty" in str(g.get("title", "")).lower()]
-    if cod_games:
-        print(f"🔍 Found {len(cod_games)} Call of Duty games in JSON:")
-        for g in cod_games:
-            print(f"   - {g.get('title', '')}")
-
     # Remove duplicates by TITLE (keep first occurrence)
     seen_titles = set()
     unique_games = []
@@ -45,14 +38,6 @@ def load_games_data():
         print(f"✅ Removed {len(games) - len(unique_games)} duplicates by title")
 
     print(f"✅ Loaded {len(unique_games)} unique games from {JSON_FILE}")
-
-    # Debug: Check if Call of Duty survived deduplication
-    cod_unique = [g for g in unique_games if "call of duty" in str(g.get("title", "")).lower()]
-    if cod_unique:
-        print(f"🔍 After deduplication: {len(cod_unique)} Call of Duty games")
-        for g in cod_unique:
-            print(f"   - {g.get('title', '')}")
-
     return unique_games
 
 
@@ -251,11 +236,9 @@ def generate_html(games):
       display: none !important;
     }}
 
-    /* Disable green highlight on search */
-    .title-card-link.highlight-saved,
     .highlight-saved {{
-      border: none !important;
-      box-shadow: none !important;
+      border: 3px solid #42991b;
+      box-shadow: 0 0 15px #42991b;
     }}
   </style>
 </head>
@@ -263,13 +246,13 @@ def generate_html(games):
 <body>
   <div id="saved-search-container">
     <div class="search-row">
-      <img src="https://raw.githubusercontent.com/igiteam/wii-covers/refs/heads/main/dolphin-wii-icon.png" class="icon" alt="Wii logo">
+      <img src="https://raw.githubusercontent.com/igiteam/wii-covers/refs/heads/main/dolphin-wii-icon.png" class="icon" alt="wii logo">
       <input type="text" id="saved-search-input" placeholder="Search {total_games} games... (Press '/' to focus)">
       <a href="https://github.com/igiteam/wiimote" target="_blank">
-        <img src="https://raw.githubusercontent.com/igiteam/wii-covers/refs/heads/main/wiimote-icon.png" class="icon" alt="Wiimote">
+        <img src="https://raw.githubusercontent.com/igiteam/wii-covers/refs/heads/main/wiimote-icon.png" class="icon" alt="wii">
       </a>
       <a href="https://igiteam.github.io/wiimagazines" target="_blank">
-        <img src="https://raw.githubusercontent.com/igiteam/wii-covers/refs/heads/main/nintendo-magazine.png" class="icon" alt="Nintendo Magazine">
+        <img src="https://raw.githubusercontent.com/igiteam/wii-covers/refs/heads/main/nintendo-magazine.png" class="icon" alt="wii Magazine">
       </a>
     </div>
     <div id="saved-results-count"></div>
@@ -519,7 +502,6 @@ def main():
     print(f"\n📊 Statistics:")
     print(f"   - Total games: {len(games)}")
     print(f"   - With 2D covers: {sum(1 for g in games if g.get('cover_url') != PLACEHOLDER_IMAGE)}")
-    print(f"   - With 3D covers: {sum(1 for g in games if g.get('3d_cover_url') != PLACEHOLDER_IMAGE)}")
 
 
 if __name__ == "__main__":
