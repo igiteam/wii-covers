@@ -247,6 +247,7 @@ def generate_html(games):
       margin-top: 5px;
     }}
 
+    .title-card-link.hidden-game,
     .hidden-game {{
       display: none !important;
     }}
@@ -331,11 +332,14 @@ def generate_html(games):
     const resultsContainer = document.getElementById('results');
     const searchInput = document.getElementById('saved-search-input');
     const resultsCount = document.getElementById('saved-results-count');
+    let originalLinks = [];
 
     // Convert title cards to links - Wii style!
     function wrapCardsWithLinks() {{
-      document.querySelectorAll('.title-card').forEach(card => {{
-        if (card.parentElement?.classList.contains('title-card-link')) return;
+      document.querySelectorAll('#results .title-card').forEach(card => {{
+        if (card.parentElement && card.parentElement.classList.contains('title-card-link')) {{
+          return;
+        }}
 
         const serial = card.getAttribute('data-serial');
         const title = card.getAttribute('data-title-name');
@@ -392,14 +396,11 @@ def generate_html(games):
           }}
         }}
       }});
+
+      if (originalLinks.length === 0) {{
+        originalLinks = Array.from(resultsContainer.querySelectorAll(':scope > .title-card-link'));
+      }}
     }}
-
-    wrapCardsWithLinks();
-
-    // Save original alphabetical order of wrapped card links
-    const originalLinks = Array.from(
-      resultsContainer.querySelectorAll(':scope > .title-card-link')
-    );
 
     // Keep ?search= synced with the input bar in real time
     function syncSearchParamToUrl(rawValue) {{
@@ -417,18 +418,23 @@ def generate_html(games):
       }}
     }}
 
-    // Apply search filter, move matches to top, and optionally update URL query string
+    // Filter non-matching cards, move matches to top, and sync ?search=
     function applySearchFilter(rawValue, updateUrl = true) {{
-      const searchTerm = rawValue.toLowerCase().trim();
+      wrapCardsWithLinks();
+      const searchTerm = String(rawValue || '').toLowerCase().trim();
 
       if (updateUrl) {{
-        syncSearchParamToUrl(rawValue);
+        syncSearchParamToUrl(rawValue || '');
       }}
+
+      const links = originalLinks.length > 0
+        ? originalLinks
+        : Array.from(resultsContainer.querySelectorAll(':scope > .title-card-link'));
 
       const matchingLinks = [];
       const remainingLinks = [];
 
-      originalLinks.forEach(link => {{
+      links.forEach(link => {{
         const card = link.querySelector('.title-card');
         const title = (
           link.getAttribute('data-title-name') ||
@@ -445,7 +451,7 @@ def generate_html(games):
 
       const orderedLinks = searchTerm
         ? [...matchingLinks, ...remainingLinks]
-        : originalLinks;
+        : links;
 
       orderedLinks.forEach(link => {{
         const isMatch = matchingLinks.includes(link);
@@ -453,43 +459,42 @@ def generate_html(games):
         resultsContainer.appendChild(link);
       }});
 
-      resultsCount.textContent =
-        searchTerm ? `Found ${{matchingLinks.length}} game${{matchingLinks.length !== 1 ? 's' : ''}}` : '';
+      if (resultsCount) {{
+        resultsCount.textContent =
+          searchTerm ? `Found ${{matchingLinks.length}} game${{matchingLinks.length !== 1 ? 's' : ''}}` : '';
+      }}
     }}
 
     function applySearchFromUrl() {{
       const params = new URLSearchParams(window.location.search);
       const initialSearch = params.get('search');
       if (initialSearch && initialSearch.trim() !== '') {{
-        searchInput.value = initialSearch;
+        if (searchInput) searchInput.value = initialSearch;
         applySearchFilter(initialSearch, false);
       }}
     }}
 
+    wrapCardsWithLinks();
     applySearchFromUrl();
-    if (document.readyState === 'loading') {{
-      document.addEventListener('DOMContentLoaded', function() {{
-        wrapCardsWithLinks();
-        applySearchFromUrl();
-      }});
-    }}
-    setTimeout(function() {{
+
+    document.addEventListener('DOMContentLoaded', function() {{
       wrapCardsWithLinks();
       applySearchFromUrl();
-    }}, 500);
-
-    // Real-time search + URL sync
-    searchInput.addEventListener('input', function (e) {{
-      applySearchFilter(e.target.value, true);
     }});
+
+    if (searchInput) {{
+      searchInput.addEventListener('input', function (e) {{
+        applySearchFilter(e.target.value, true);
+      }});
+    }}
 
     // Keyboard shortcuts: '/' focuses search, 'Escape' clears search and URL param
     document.addEventListener('keydown', function(e) {{
-      if (e.key === '/' && document.activeElement !== searchInput) {{
+      if (e.key === '/' && searchInput && document.activeElement !== searchInput) {{
         e.preventDefault();
         searchInput.focus();
       }}
-      if (e.key === 'Escape' && document.activeElement === searchInput) {{
+      if (e.key === 'Escape' && searchInput && document.activeElement === searchInput) {{
         searchInput.value = '';
         applySearchFilter('', true);
         searchInput.blur();
