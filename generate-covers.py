@@ -57,17 +57,17 @@ def generate_html(games):
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Wii Games Collection</title>
 
-  <link rel="icon" href="https://raw.githubusercontent.com/igiteam/wii-covers/refs/heads/main/dolphin-wii-icon.png" type="image/png">
-  <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/igiteam/wii-covers/refs/heads/main/dolphin-wii-icon.png" sizes="180x180">
-  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/igiteam/wii-covers/refs/heads/main/dolphin-wii-icon.png" sizes="192x192">
-  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/igiteam/wii-covers/refs/heads/main/dolphin-wii-icon.png" sizes="512x512">
+  <link rel="icon" href="https://raw.githubusercontent.com/igiteam/wii-covers/refs/heads/main/dolphin-wii_-icon.png" type="image/png">
+  <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/igiteam/wii-covers/refs/heads/main/dolphin-wii_-icon.png" sizes="180x180">
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/igiteam/wii-covers/refs/heads/main/dolphin-wii_-icon.png" sizes="192x192">
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/igiteam/wii-covers/refs/heads/main/dolphin-wii_-icon.png" sizes="512x512">
   <meta itemprop="name" content="Wii Games Collection">
   <meta property="og:title" content="Wii Games Collection">
   <meta property="og:url" content="">
   <meta property="og:type" content="website">
   <meta name="twitter:title" content="Wii Games Collection">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/igiteam/wii-covers/refs/heads/main/dolphin-wii-icon.png" sizes="180x180">
+  <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/igiteam/wii-covers/refs/heads/main/dolphin-wii_-icon.png" sizes="180x180">
 
   <style>
     body {{
@@ -232,7 +232,9 @@ def generate_html(games):
       margin-top: 5px;
     }}
 
-    .hidden-game {{
+    .hidden-game,
+    .title-card-link.hidden-game,
+    .title-card-link.hidden-game .title-card {{
       display: none !important;
     }}
 
@@ -315,7 +317,6 @@ def generate_html(games):
     const searchInput = document.getElementById('saved-search-input');
     const resultsCount = document.getElementById('saved-results-count');
 
-    // Convert title cards to links once
     function wrapCardsWithLinks() {{
       const urlParams = new URLSearchParams(window.location.search);
       const targetUrl = urlParams.get('url');
@@ -375,7 +376,6 @@ def generate_html(games):
 
     wrapCardsWithLinks();
 
-    // Cache title strings and DOM refs once for fast filtering across 2,500+ items
     const cardEntries = Array.from(resultsContainer.querySelectorAll(':scope > .title-card-link')).map(link => {{
       const card = link.querySelector('.title-card');
       const titleText = (
@@ -424,7 +424,11 @@ def generate_html(games):
         for (let i = 0; i < cardEntries.length; i++) {{
           const entry = cardEntries[i];
           entry.link.classList.remove('hidden-game');
-          if (entry.card) entry.card.classList.remove('highlight-saved');
+          entry.link.style.display = '';
+          if (entry.card) {{
+            entry.card.classList.remove('hidden-game', 'highlight-saved');
+            entry.card.style.display = '';
+          }}
         }}
         restoreOriginalOrder();
         resultsCount.textContent = '';
@@ -437,17 +441,27 @@ def generate_html(games):
       for (let i = 0; i < cardEntries.length; i++) {{
         const entry = cardEntries[i];
         const isMatch = entry.titleText.includes(searchTerm);
-        entry.link.classList.toggle('hidden-game', !isMatch);
-        if (entry.card) {{
-          entry.card.classList.toggle('highlight-saved', isMatch);
-        }}
         if (isMatch) {{
           matchCount++;
+          entry.link.classList.remove('hidden-game');
+          entry.link.style.display = 'block';
+          if (entry.card) {{
+            entry.card.classList.remove('hidden-game');
+            entry.card.classList.add('highlight-saved');
+            entry.card.style.display = 'block';
+          }}
           matchFrag.appendChild(entry.link);
+        }} else {{
+          entry.link.classList.add('hidden-game');
+          entry.link.style.display = 'none';
+          if (entry.card) {{
+            entry.card.classList.remove('highlight-saved');
+            entry.card.classList.add('hidden-game');
+            entry.card.style.display = 'none';
+          }}
         }}
       }}
 
-      // Move only matching cards to the top in a single DOM insertion
       resultsContainer.prepend(matchFrag);
       isReordered = true;
       resultsCount.textContent = `Found ${{matchCount}} game${{matchCount !== 1 ? 's' : ''}}`;
