@@ -116,10 +116,16 @@ def generate_html(games):
   <style>
     :root {{
       --zoom: 1;
+      color-scheme: dark;
     }}
 
     *, *::before, *::after {{
       box-sizing: border-box;
+    }}
+
+    html {{
+      scrollbar-width: thin;
+      scrollbar-color: #1a1a1a #000000;
     }}
 
     html, body {{
@@ -129,16 +135,88 @@ def generate_html(games):
       background-color: #1a1a1a;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
       margin: 0;
-      padding: 4px 14px calc(64px + env(safe-area-inset-bottom, 0px)) 14px;
+      padding: 0 0 calc(64px + env(safe-area-inset-bottom, 0px)) 0;
       overflow-x: hidden;
     }}
 
+    ::-webkit-scrollbar {{
+      width: 10px;
+      height: 10px;
+    }}
+
+    ::-webkit-scrollbar-track {{
+      background: #000000;
+    }}
+
+    ::-webkit-scrollbar-thumb {{
+      background: #1a1a1a;
+      border-radius: 6px;
+      border: 1px solid #000000;
+    }}
+
+    ::-webkit-scrollbar-thumb:hover {{
+      background: #2b2b2b;
+    }}
+
+    /* Separate top bar with 4px top/bottom and 10px left/right margins */
+    #saved-search-container {{
+      position: sticky;
+      top: 4px;
+      z-index: 1000;
+      background-color: #1a1a1a;
+      margin: 4px 10px;
+      padding: 0;
+      width: auto;
+    }}
+
+    #saved-search-input {{
+      padding: 10px;
+      width: 100%;
+      min-width: 0;
+      border: 1px solid #555;
+      border-radius: 4px;
+      background: #444;
+      color: white;
+      flex: 1;
+      font-size: 16px;
+    }}
+
+    .search-row {{
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }}
+
+    .icon {{
+      width: 34px;
+      height: 34px;
+      border-radius: 4px;
+      object-fit: cover;
+      flex-shrink: 0;
+    }}
+
+    #saved-search-input::placeholder {{
+      color: #aaa;
+    }}
+
+    #saved-results-count {{
+      color: white;
+      font-size: 14px;
+      text-align: center;
+      margin-top: 5px;
+      margin-bottom: 0;
+      padding-bottom: 0;
+    }}
+
+    /* Separate grid container below top bar */
     #results {{
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(calc(200px * var(--zoom)), 1fr));
       gap: calc(10px * var(--zoom));
       max-width: 1400px;
       margin: 4px auto 0;
+      padding: 0 14px;
       background-color: #1a1a1a;
       position: relative;
       z-index: 1;
@@ -248,55 +326,6 @@ def generate_html(games):
       font-size: clamp(10px, calc(12px * var(--zoom)), 15px);
     }}
 
-    #saved-search-container {{
-      position: sticky;
-      top: 0;
-      z-index: 1000;
-      background-color: #1a1a1a;
-      padding: 10px 0;
-      margin-bottom: 10px;
-    }}
-
-    #saved-search-input {{
-      padding: 10px;
-      width: 100%;
-      min-width: 0;
-      border: 1px solid #555;
-      border-radius: 4px;
-      background: #444;
-      color: white;
-      flex: 1;
-      font-size: 16px;
-    }}
-
-    .search-row {{
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-    }}
-
-    .icon {{
-      width: 34px;
-      height: 34px;
-      border-radius: 4px;
-      object-fit: cover;
-      flex-shrink: 0;
-    }}
-
-    #saved-search-input::placeholder {{
-      color: #aaa;
-    }}
-
-    #saved-results-count {{
-      color: white;
-      font-size: 14px;
-      text-align: center;
-      margin-top: 5px;
-      margin-bottom: 0;
-      padding-bottom: 0;
-    }}
-
     .loading-indicator {{
       text-align: center;
       padding: 40px;
@@ -397,8 +426,8 @@ def generate_html(games):
     }}
 
     @media (max-width: 560px) {{
-      html, body {{
-        padding: 4px 8px calc(62px + env(safe-area-inset-bottom, 0px)) 8px;
+      #results {{
+        padding: 0 8px;
       }}
       #zoom-slider {{
         width: 84px;
@@ -553,6 +582,7 @@ def generate_html(games):
     window.handleImageError = function(img) {{
       if (!img.dataset.fallbackApplied) {{
         img.dataset.fallbackApplied = '1';
+        img.classList.add('error');
         if (img.src !== PLACEHOLDER_IMAGE) {{
           img.src = PLACEHOLDER_IMAGE;
         }}
